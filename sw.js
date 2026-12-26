@@ -1,5 +1,5 @@
-const prefix='iceland-drone-shell-',version=prefix+'2';
-const files=['./','index.html','style.css','app.js','zones.js','mark.svg','icon192.png','icon512.png','manifest.webmanifest','base.json','places.json','leaflet.css','leaflet.js','suncalc.js','licenses.txt'];
+const prefix='iceland-drone-shell-',version=prefix+'3';
+const files=['./','index.html','style.css','app.js','zones.js','parks.js','mark.svg','icon192.png','icon512.png','manifest.webmanifest','base.json','places.json','leaflet.css','leaflet.js','suncalc.js','licenses.txt'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const c=await caches.open(version);
  await c.addAll(files.map(url=>new Request(url,{cache:'reload'})));
