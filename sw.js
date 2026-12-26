@@ -1,4 +1,4 @@
-const prefix='iceland-drone-shell-',version=prefix+'1';
+const prefix='iceland-drone-shell-',version=prefix+'2';
 const files=['./','index.html','style.css','app.js','zones.js','mark.svg','icon192.png','icon512.png','manifest.webmanifest','base.json','places.json','leaflet.css','leaflet.js','suncalc.js','licenses.txt'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const c=await caches.open(version);

@@ -81,7 +81,7 @@ function banner(){
  $('#banner').hidden=!a.length;$('#banner').textContent=a.join(' ｜ ');
 }
 function style(r,key){
- return {color:colors[r.type][0],weight:key==='park'?1.4:2,opacity:.9,fillOpacity:key==='park'?.13:.28,dashArray:r.type==='check'?'5 4':null,interactive:false,smoothFactor:.4};
+ return {color:colors[r.type][0],weight:key==='temp'?3:key==='park'?1.4:2,opacity:.9,fillOpacity:key==='park'?.13:.28,dashArray:key==='temp'?'8 4':r.type==='check'?'5 4':null,interactive:false,smoothFactor:.4};
 }
 function drawZones(){
  const dt=dayTime();
@@ -198,7 +198,7 @@ const readyAll=()=>Object.keys(feeds).every(k=>datasets[k]);
 const dataWarn=()=>!readyAll()?'圖資未齊，請勿據此起飛':!navigator.onLine||networkError?'目前依快取判讀，需重新核對':Date.now()-Date.parse(datasets.temp.date)>1800000?'臨時資料待更新':sim?'依模擬時間預查，臨時公告可能變更':'未自動核對 NOTAM、私地、遊客或現場告示';
 function summary(){
  if(!point)return '<div class="row"><div>'+heading('選擇預計飛行的位置','冰島時間  /  '+when())+'</div>'+btn('gps',icon('gps')+' 定位','primary')+'</div>'+
- '<p class="muted">點地圖、搜尋景點，或從行程選取。查詢範圍 '+dist(radius)+'。</p>'+
+ '<p class="muted">一般遊客無特別授權，請避開紅區。查詢半徑 '+dist(radius)+'。</p>'+
  '<div class="actions">'+btn('trip',icon('route')+' '+(trip?'開啟行程':'匯入行程'))+btn('clock','時間模擬')+btn('radius','飛行半徑')+'</div>'+
  '<h3>快速查詢</h3>'+['Gullfoss','Jökulsárlón','Dettifoss','Þingvellir'].filter(k=>places[k]).map(k=>row('place',places[k][0],'',k)).join('')+
  '<h3>離線準備</h3>'+statusBox()+planeNote();
@@ -209,13 +209,22 @@ function summary(){
  const t=center[0]?.type||'clear',fav=stars.some(s=>coord(s)===coord());
  let message=(!valid?'超出冰島查詢範圍':center.length?colors[t][3]:around.length?'飛行範圍可能越界':!readyAll()?'圖資未齊，無法確認':colors.clear[3]);
  let styleKey=!valid||(!center.length&&(!readyAll()||!navigator.onLine||networkError||sim||plane||Date.now()-Date.parse(datasets.temp.date)>1800000))?'check':!center.length&&around.length?'time':t;
+ const red=around.filter(x=>x.type==='ban').sort((a,b)=>a.d-b.d)[0];
+ let advice=center.length?esc(center[0].reason||center[0].why)+'<br>':'';
+ if(t!=='ban'&&red){
+  const uncertain=err>0&&red.d<=err;
+  styleKey='ban';
+  message=uncertain?'定位誤差涵蓋禁飛區，勿起飛':'飛行範圍碰到禁飛區';
+  advice='距 '+esc(red.z.name)+' 約 '+dist(red.d)+'。'+(uncertain?'請遠離邊界，重新定位。':'請調整航線，勿飛入紅區。')+'<br>';
+ }else if(t==='ban'&&center[0].z.kind==='temp')message='臨時禁飛';
  const edge=near?'最近邊界約 '+dist(closest)+' · '+esc(near.name):'';
- const item=x=>notice(x.type,(x.inside?'':dist(x.d)+' · ')+x.z.name+' ｜ '+colors[x.type][3],
- esc(x.why)+(x.z.auth?'<p class="muted">管理單位 · '+esc(x.z.auth)+'</p>':'')+'<div>'+link(x.ref,x.label)+(x.z.site?anchor(x.z.site,'區域公告'):'')+'</div>');
+ const item=x=>notice(x.type,(x.inside?'':dist(x.d)+' · ')+x.z.name+' ｜ '+(x.z.kind==='temp'?'臨時禁飛':colors[x.type][3]),
+ (x.z.kind==='air'?'交通局限飛區'+(x.z.id?' · '+esc(x.z.id):'')+'<details><summary>查看原規定與例外</summary>':'')+
+ esc(x.why)+(x.z.auth?'<p class="muted">管理單位 · '+esc(x.z.auth)+'</p>':'')+'<div>'+link(x.ref,x.label)+(x.z.site?anchor(x.z.site,'區域公告'):'')+'</div>'+(x.z.kind==='air'?'</details>':''));
  const nav='https://www.google.com/maps/dir/?api=1&destination='+lat+','+lng;
  const animals=['Hafnarhólmi','Hvítanes'].some(k=>places[k]&&map.distance([lat,lng],places[k].slice(1))<900);
  return '<div class="row"><div>'+heading(name,(sim?'模擬':'冰島')+'  /  '+when())+'</div>'+btn('save',fav?'★ 已收藏':'☆ 收藏','chip')+'</div>'+
- notice(styleKey,message,(center.length?esc(center[0].why)+'<br>':'')+(around.length?'<b>查詢半徑'+(err?'含定位誤差':'')+'觸及 '+around.length+' 處限制。</b><br>':'')+esc(valid?dataWarn():'目前只提供冰島地區資料。')+(valid&&plane?'<br><b>A3 須另查 150 m 間距及無關人員。</b>':''))+
+ notice(styleKey,message,advice+(around.length&&!red?'<b>查詢半徑'+(err?'含定位誤差':'')+'觸及 '+around.length+' 處限制。</b><br>':'')+esc(valid?dataWarn():'目前只提供冰島地區資料。')+(valid&&plane?'<br><b>A3 須另查 150 m 間距及無關人員。</b>':''))+
  '<div class="muted num">'+coord()+(err?'　GPS ±'+dist(err):'')+'</div>'+
  '<p class="muted">'+edge+'</p>'+flightButtons()+
  (animals?notice('check','野生動物棲地','此處鄰近觀鳥或海豹棲地。避免起飛干擾，確認現場告示及管理方規定。'):'')+
@@ -237,7 +246,8 @@ function statusBox(){
  '<p class="muted">來源時間 UTC。'+esc(dataWarn())+'。'+(ready?'':'網站快取尚未確認。')+'</p></div>'+
  '<div class="actions">'+btn('refresh',loading?'更新中…':'更新圖資','primary')+link('notam','查 NOTAM')+'</div>';
 }
-function info(){return heading('起飛前確認','FLIGHT CHECK  /  ICELAND')+statusBox()+
+function info(){return heading('起飛前確認','一般遊客  /  無特別授權')+
+ '<div class="box">交通局常設區及生效中的臨時限飛區一律標紅，臨時區以虛線框出。即使園方另有開放時段，仍建議一般遊客避開。紅色是本圖的保守判斷，詳細規定與例外可展開查看。</div>'+statusBox()+
  '<p>航空公告請核對 BIRD 飛航情報區及附近機場。臨時圖層顯示 0 筆也要查公告。</p>'+planeNote()+
  '<h3>休閒飛行 · 開放類別</h3><p>先完成適用的營運人註冊、機身標記及 A1/A3 訓練考試。保持目視，距地表最近點原則上不超過 120 m，不飛越聚集人群。禮讓有人機，避開救援行動。</p>'+
  '<p>電廠、醫院、警局、監獄及其他敏感設施 150 m 內須有管理方許可。請另確認機場、起降土地使用權、鳥類保育、隱私和現場標示。</p>'+
@@ -249,13 +259,25 @@ function info(){return heading('起飛前確認','FLIGHT CHECK  /  ICELAND')+sta
  '<p class="muted">Samgöngustofa · Náttúruverndarstofnun · Natural Earth · IS 50V / Náttúrufræðistofnun（簡化道路）· Ferðamálastofa（部分景點）。'+anchor('licenses.txt','Leaflet / SunCalc 授權')+'</p>'}
 function validTrip(t){return /^\d{4}-\d\d-\d\d$/.test(t?.start)&&Number.isFinite(Date.parse(t.start))&&Array.isArray(t.stops)&&t.stops.length>0&&t.stops.length<500&&t.stops.every(v=>Array.isArray(v)&&Number.isInteger(v[0])&&v[0]>=1&&v[0]<=90&&/^(?:([01]\d|2[0-3]):[0-5]\d)?$/.test(v[1])&&Object.hasOwn(places,v[2]))}
 function stops(d){return trip?.stops.filter(s=>s[0]===d)||[]}
+function stopStatus(k,t){
+ if(!t)return '未排時間，請選時段查詢';
+ const date=new Date(utcDate(day)+'T'+t+'Z');
+ const {all}=assess(zones,...places[k].slice(1),radius,0,date);
+ if(all.some(x=>x.inside&&x.type==='ban'))return '一般遊客禁飛';
+ if(all.some(x=>x.type==='ban'))return '半徑碰到禁飛區';
+ if(!readyAll())return '圖資未齊';
+ return all.length?'先查園區與現場規定':'未命中已載入區域';
+}
 function tripPanel(){
  let s=heading('我的行程','TRIP  /  僅存此裝置');
  if(!trip)return s+'<div class="box"><b>選取私人行程 JSON</b><p>從主畫面啟動後匯入一次，即可按日查看景點與預定時段。資料不會上傳至 GitHub。</p></div>'+btn('import','選取行程檔','primary')+'<h3>景點列表</h3>'+Object.keys(places).map(k=>row('place',places[k][0],'',k)).join('');
  const days=[...new Set(trip.stops.map(s=>s[0]))];
  return s+'<div class="tabs">'+days.map(d=>btn('day','D'+d,d===day?'on':'',d)).join('')+'</div><div class="row"><b>'+utcDate(day)+' · '+stops(day).length+' 站</b>'+btn('day','全日範圍','chip',day)+'</div>'+
  '<p class="muted">點景點可模擬該時段。合併行程使用該段開始時間。標記不是起飛點。</p>'+
- stops(day).map(([,t,k],i)=>row('stop',places[k][0],k==='Dettifoss'?'西側峽谷 18:00 後再查時段':k==='Kirkjufellsfoss'?'跨午夜請切換至次日':'',i,'<strong>'+(t||'備案')+'</strong>')).join('')+
+ stops(day).map(([,t,k],i)=>{
+  const status=stopStatus(k,t);
+  return btn('stop','<strong>'+(t||'備案')+'</strong><span>'+esc(places[k][0])+'<small class="'+(status.includes('禁飛')?'danger':'')+'">'+status+(k==='Kirkjufellsfoss'?' · 跨午夜請切換至次日':'')+'</small></span>','list',i)
+ }).join('')+
  '<div class="actions">'+btn('import','重新匯入')+btn('removeTrip','清除行程')+'</div>';
 }
 function stopAt(i){
@@ -284,7 +306,7 @@ function clock(){
 }
 function setClock(s){sim=s;modal.close();drawZones();openTab('home',false)}
 function layers(){
- dialog('底圖與範圍','<div class="actions">'+tiles.map((t,i)=>btn('base',t[0],i===baseMode?'on':'',i)).join('')+'</div><h3>限飛圖層</h3>'+
+ dialog('底圖與範圍','<div class="actions">'+tiles.map((t,i)=>btn('base',t[0],i===baseMode?'on':'',i)).join('')+'</div><p class="muted">交通局常設區及生效中的臨時限飛區一律標紅。紅色虛線表示臨時禁飛。</p><h3>限飛圖層</h3>'+
  Object.keys(feeds).map(k=>'<label class="line">'+feeds[k][0]+'<input type="checkbox" data-layer="'+k+'" '+(hidden.has(k)?'':'checked')+'></label>').join('')+
  '<p class="muted">關閉色塊仍會計算所有限制。無網路時顯示海岸與主要道路簡圖，僅供定位參考。</p><h3>顏色說明</h3>'+
  Object.entries(colors).map(([k,v])=>'<div class="line"><span><i class="dot" style="--c:'+v[0]+'"></i>'+v[3]+'</span></div>').join(''));

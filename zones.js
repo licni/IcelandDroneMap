@@ -23,11 +23,9 @@ const links={
  visitor:'https://www.easa.europa.eu/en/faq/116519',spec:'https://www.dji.com/avata-2/specs'
 };
 const colors={
- ban:['#d9334e','#fff0f1','#a51531','休閒禁飛'],
- temp:['#8852c9','#f3edff','#6633a5','臨時管制'],
- permit:['#e57a15','#fff1e0','#984507','未獲許可勿飛'],
- check:['#70849c','#eef2f7','#354e6c','需要查核'],
- time:['#dca009','#fff7d8','#815b00','有限制條件'],
+ ban:['#d9334e','#fff0f1','#a51531','一般遊客禁飛'],
+ check:['#70849c','#eef2f7','#354e6c','未確認，先別飛'],
+ time:['#dca009','#fff7d8','#815b00','須核對園區分界'],
  clear:['#099382','#e2f7ef','#086358','未命中已載入區域']
 };
 function parseFeed(kind,d){
@@ -57,7 +55,21 @@ function parseFeed(kind,d){
  });
 }
 function timeText(t){return t?String(t).slice(0,16).replace('T',' '):'未列明'}
+// The visitor decision and the legal details deliberately have different jobs.
+// Park time windows never override the transport authority's restriction layer.
 function rule(z,dt){
+ const detail=sourceRule(z,dt);
+ if(!detail)return null;
+ if(z.kind==='temp')return {...detail,type:'ban',reason:'臨時管制生效中，請勿起飛。'};
+ if(z.kind==='air'||detail.type==='permit'){
+  const reason=detail.type==='ban'&&!detail.why.includes('時段')?detail.why:z.kind==='air'?
+   '交通局標示的限飛區。一般遊客未持特別授權，請避開。':
+   '本區須事先取得許可。一般旅遊空拍請避開。';
+  return {...detail,type:'ban',reason};
+ }
+ return detail;
+}
+function sourceRule(z,dt){
  const m=(dt.getUTCMonth()+1)*100+dt.getUTCDate(),h=dt.getUTCHours()*60+dt.getUTCMinutes();
  const n=z.name,g=z.kind==='park'?z.id:0;
  const R=(type,why,ref='bird',label='官方規定')=>({type,why,ref,label});
@@ -71,7 +83,7 @@ function rule(z,dt){
  if([145,80,19,45,55,101,93,94,58,139,42,127,5].includes(g)||/^(Fjallabak|Þjórsárver|Hornstrandir|Hólmanes|Dynjandi|Ingólfshöfði|Lundey|Flatey|Blikastaðakró)/.test(n)){
   const fj=g===5||n==='Fjallabak';
   if(m >= (fj?615:501)&&m<=915)return R('ban',(fj?'6/15':'5/1')+'–9/15 自然保育署不核發休閒空拍許可。');
-  return R('permit','目前在季節管制期外，請先向自然保育署確認及申請，取得許可再飛。','apply','許可與申請');
+  return R('permit','季節管制期外仍需核對個別規定。自然保育署可受理申請，未獲准前不得起飛。','bird','季節規定');
  }
  if(n==='Jökulsárlón'){
   if(m>=415&&m<=715)return R('ban','冰河湖及鑽石沙灘指定區 4/15–7/15 為鳥類保護期。','ice');
@@ -81,7 +93,7 @@ function rule(z,dt){
  }
  function windowRule(a,b,why){
   const ok=h<a*60||h>b*60;
-  return R(ok?'time':'ban',(ok?'符合園方時段。':'目前時段禁止。')+'限 '+a+':00 前或 '+b+':00 後。'+why+' 交通局仍標為受限，起飛前須釐清。','ice');
+  return R(ok?'time':'ban',(ok?'僅符合園方時段，仍按禁飛處理。':'目前時段禁止。')+'限 '+a+':00 前或 '+b+':00 後。'+why+' 此時段不解除交通局圖層的限制。','ice');
  }
  if(n==='Dettifoss'){
   let why='西側僅峽谷上空，勿越過最北觀景台。';
@@ -94,14 +106,14 @@ function rule(z,dt){
   return windowRule(a,b,'僅冰舌前方指定區，勿進入其他 Skaftafell 區域。');
  }
  if(['Skaftafell','Askja','Jökulsárgljúfur'].includes(n))return R('ban','瓦特納冰川國家公園休閒禁飛分區。請核對園方指定例外區界。','ice');
- if(g===115)return R('time','園區採分區管理。部分地點須向巡護員取得口頭許可，含 Laki、Eldgjá 等。避開人群和野生動物。','ice','分區及口頭許可');
+ if(g===115)return R('time','這是瓦特納冰川全園邊界。請核對園方分區圖，避開禁飛區。Laki、Eldgjá 等地點未獲巡護員同意不得飛行。','ice','查看分區圖');
  if(g===44)return R('time','僅 Leirar 至湖岸核心區限 09:00 前或 18:00 後。'+(h<540||h>1080?'目前符合該時段。':'目前核心區禁飛。')+' 圖示為全園，請另查紅框。','thing','核心區紅框');
  if(g===148)return R('check','羽毛峽谷屬自然紀念物，請先查園方公告、現場禁飛標誌與許可要求。','canyon');
  if(g===38)return R('check','不能將西岸峽谷的時段套用至東岸、私人土地或整個自然紀念物。','ice');
  if(z.kind==='park')return R('check','此為保護區邊界。依各區公告核對是否須申請，未釐清前勿飛。');
- if(/flugvöllur/i.test(n))return R('permit','定期航班機場受限區。先向機場營運方申請。障礙物高度例外不由此圖判定。',n.startsWith('Keflavík')?'kef':'port','機場申請');
- if(z.auth==='Náttúruverndarstofnun')return R('permit','交通局標為受限。向自然保育署確認該區是否接受休閒申請。','apply','許可與申請');
- return R('permit','交通局列為受限區。請先向所有人或管理單位取得授權。敏感設施一般須避開 150 公尺。','law','法規與主管單位');
+ if(/flugvöllur/i.test(n))return R('permit','定期航班機場受限區。特殊授權與障礙物高度例外不由此圖判定。',n.startsWith('Keflavík')?'kef':'port','機場申請');
+ if(z.auth==='Náttúruverndarstofnun')return R('permit','交通局列為受限區，沒有確認一般遊客適用的例外。','bird','保護區規定');
+ return R('permit','交通局列為受限區。敏感設施一般須避開 150 公尺，例外須有管理方授權。','law','法規與主管單位');
 }
 // Ray casting with holes. Distance is a local metric approximation to each segment.
 function measure(z,lat,lng,limit=Infinity){
@@ -131,5 +143,6 @@ function assess(zones,lat,lng,radius,error,dt){
   if(v.d<closest){closest=v.d;near=z}
   if(v.inside||v.d<=radius+error)all.push({...v,z,...r});
  }
- return {all:all.sort((a,b)=>Number(b.inside)-Number(a.inside)||Object.keys(colors).indexOf(a.type)-Object.keys(colors).indexOf(b.type)||Number(a.z.kind!=='air')-Number(b.z.kind!=='air')||a.d-b.d),closest,near};
+ const priority={temp:0,air:1,park:2};
+ return {all:all.sort((a,b)=>Number(b.inside)-Number(a.inside)||Object.keys(colors).indexOf(a.type)-Object.keys(colors).indexOf(b.type)||priority[a.z.kind]-priority[b.z.kind]||a.d-b.d),closest,near};
 }
