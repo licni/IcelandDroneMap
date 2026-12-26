@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d3040"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>冰島空拍地圖 · Iceland Drone Map</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="mark.svg"><link rel="apple-touch-icon" href="icon192.png">
+<link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="style.css">
+<script defer src="leaflet.js"></script><script defer src="suncalc.js"></script><script defer src="zones.js"></script><script defer src="app.js"></script></head>
+<body>
+<header><img src="mark.svg" alt="" width="40" height="40"><div><h1>冰島空拍地圖</h1><small>ICELAND DRONE MAP</small></div>
+<button id="sync" title="圖資與離線狀態"><i></i><span>讀取中</span></button>
+<button id="model" aria-label="切換機型">Avata 2</button></header>
+<main>
+<section id="atlas">
+<div id="map" aria-label="冰島限飛地圖"></div>
+<form id="search"><span data-icon="search"></span><input aria-label="搜尋地點或座標" id="q" placeholder="搜尋景點、限飛區或貼上經緯度" autocomplete="off" enterkeyhint="search"><button type="button" id="clear" aria-label="清除搜尋" hidden>×</button><div id="results" hidden></div></form>
+<div class="floats"><button id="layers" data-icon="layers" aria-label="底圖及圖層"></button><button id="fit" data-icon="fit" aria-label="全島"></button><button id="plus" data-icon="plus" aria-label="放大"></button><button id="minus" data-icon="minus" aria-label="縮小"></button></div>
+<button id="gps" data-icon="gps" aria-label="定位與跟隨"></button>
+<div id="legend"><b style="--c:#dc384b">禁飛</b><b style="--c:#ec850f">許可</b><b style="--c:#dfa910">條件</b><b style="--c:#8a52dc">臨時</b><b style="--c:#74859c">查核</b></div>
+<div id="banner" hidden></div>
+</section>
+<aside>
+<button id="grip" aria-label="展開或收合資訊"></button>
+<div id="panel"></div>
+<nav><button data-tab="home" data-icon="map">查詢</button><button data-tab="trip" data-icon="route">行程</button><button data-tab="stars" data-icon="star">收藏</button><button data-tab="met" data-icon="cloud">天氣</button><button data-tab="info" data-icon="book">飛行須知</button></nav>
+</aside>
+</main>
+<dialog id="modal"><div class="row"><h2 id="title"></h2><button id="close" aria-label="關閉">×</button></div><div id="body"></div></dialog>
+<div role="status" id="toast" hidden></div><input type="file" id="file" hidden accept=".json,application/json">
+</body></html>
